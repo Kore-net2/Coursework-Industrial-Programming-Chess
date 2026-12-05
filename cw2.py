@@ -1,15 +1,14 @@
-#!/usr/bin/env python3
-"""Coursework CLI entry point. With no arguments, launch the desktop GUI.
+# Main file for linking all the code and launching the GUI.
 
-"""
+# Downloading necessary libraries
 import argparse
 from pathlib import Path
 import sys
 
-from chess_app.storage import AppError, TIME_CONTROLS, open_database, preprocess, error_message
-from chess_app.analysis import METRICS, popular_openings, similar_players, top_players
+from chess_app.storage import AppError, TIME_CONTROLS, openDatabase, preprocess, errorMessage
+from chess_app.analysis import METRICS, popularOpenings, similarPlayers, topPlayers
 
-
+# function to parse command line arguments
 def parser():
     result = argparse.ArgumentParser(description="Analyse Lichess chess metadata. Run without arguments to open the GUI.", allow_abbrev=False)
     mode = result.add_mutually_exclusive_group(required=True)
@@ -28,8 +27,8 @@ def parser():
     result.add_argument("--save-chart", metavar="PNG", help="Save opening chart instead of opening a window")
     return result
 
-
-def validate_args(p, args):
+# Validate the command line arguments
+def validateArgs(p, args):
     if args.raw_data is not None:
         if not args.outfile:
             p.error("--raw-data requires --outfile")
@@ -53,7 +52,7 @@ def validate_args(p, args):
             p.error("Similarity metrics require --players-similar-to")
 
 
-def print_table(rows):
+def printTable(rows):
     if not rows:
         print("No matching results.")
         return
@@ -67,47 +66,47 @@ def print_table(rows):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
-        from chess_app.runtime import configure_tk
-        configure_tk()
+        from chess_app.runtime import configureTK
+        configureTK()
         if not argv:
             from chess_app.gui import launch
             launch()
             return 0
         p = parser()
         args = p.parse_args(argv)
-        validate_args(p, args)
+        validateArgs(p, args)
         if args.raw_data is not None:
             print(preprocess(args.raw_data, args.outfile).describe())
             print(f"Saved: {Path(args.outfile).resolve()}")
             return 0
-        with open_database(args.datafile) as connection:
+        with openDatabase(args.datafile) as connection:
             if args.popular_openings:
-                total, rows = popular_openings(connection, args.time_control, args.min_rating, args.max_rating)
+                total, rows = popularOpenings(connection, args.time_control, args.min_rating, args.max_rating)
                 print(f"Matching games: {total:,}")
-                print_table(rows)
-                from chess_app.chart import opening_figure
+                printTable(rows)
+                from chess_app.chart import openingFigure
                 subtitle = f"{args.time_control or 'All time controls'} | rating {args.min_rating if args.min_rating is not None else '-inf'} to {args.max_rating if args.max_rating is not None else 'inf'}"
                 if args.save_chart:
-                    figure = opening_figure(total, rows, subtitle)
+                    figure = openingFigure(total, rows, subtitle)
                     figure.savefig(args.save_chart, dpi=180, bbox_inches="tight")
                     print(f"Chart saved: {args.save_chart}")
                 else:
                     import matplotlib.pyplot as plt
-                    opening_figure(total, rows, subtitle, plt.figure(figsize=(max(9, len(rows) * .42), 6.2)))
+                    openingFigure(total, rows, subtitle, plt.figure(figsize=(max(9, len(rows) * .42), 6.2)))
                     plt.show()
             elif args.top10:
-                print_table(top_players(connection, args.time_control))
+                printTable(topPlayers(connection, args.time_control))
             else:
                 metric = METRICS["time-formats" if args.time_formats else "black-openings"]
-                target, rows = similar_players(connection, args.players_similar_to, metric)
+                target, rows = similarPlayers(connection, args.players_similar_to, metric)
                 print(f"Target: {args.players_similar_to} | {target}\nDistance is measured in percentage points.")
-                print_table(rows)
+                printTable(rows)
         return 0
     except KeyboardInterrupt:
         print("Cancelled.", file=sys.stderr)
         return 130
     except Exception as exc:
-        print(f"Error: {error_message(exc)}", file=sys.stderr)
+        print(f"Error: {errorMessage(exc)}", file=sys.stderr)
         return 1
 
 

@@ -1,6 +1,5 @@
-"""SQL analytics and interchangeable player-similarity strategies.
+# SQL analytics and interchangeable player-similarity strategies.
 
-"""
 from dataclasses import dataclass
 from math import dist
 from heapq import nsmallest
@@ -8,7 +7,7 @@ from typing import Protocol
 from .storage import AppError, TIME_CONTROLS
 
 
-def validate_control(control, required=False):
+def validateControl(control, required=False):
     if control is None and not required:
         return
     if control not in TIME_CONTROLS:
@@ -24,8 +23,8 @@ def overview(connection):
     return {"games": row[0], "first": row[1], "last": row[2], "openings": row[3]}
 
 
-def popular_openings(connection, control=None, minimum=None, maximum=None):
-    validate_control(control)
+def popularOpenings(connection, control=None, minimum=None, maximum=None):
+    validateControl(control)
     for value in (minimum, maximum):
         if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
             raise AppError("Rating limits must be non-negative integers.")
@@ -43,8 +42,8 @@ def popular_openings(connection, control=None, minimum=None, maximum=None):
                    for name, n in counts if n * 100 >= total]
 
 
-def top_players(connection, control):
-    validate_control(control, required=True)
+def topPlayers(connection, control):
+    validateControl(control, required=True)
     rows = connection.execute("""
         WITH ranked AS (
           SELECT player, pre_rating, post_rating,
@@ -74,10 +73,6 @@ class OpeningProfile:
 
 
 class SimilarityMetric(Protocol):
-    """Add a strategy without changing similar_players or its sorting logic.
-
-    None distance excludes an ineligible candidate; distances use percentage points.
-    """
     def profiles(self, connection) -> dict: ...
     def distance(self, target, candidate) -> float | None: ...
     def describe(self, profile) -> str: ...
@@ -118,7 +113,7 @@ class BlackOpeningMetric:
 METRICS = {"time-formats": TimeFormatMetric(), "black-openings": BlackOpeningMetric()}
 
 
-def similar_players(connection, name, metric: SimilarityMetric):
+def similarPlayers(connection, name, metric: SimilarityMetric):
     exists = connection.execute("SELECT 1 FROM games WHERE white=? OR black=? LIMIT 1", (name, name)).fetchone()
     if not exists:
         raise AppError(f"Unknown player: {name}")

@@ -1,8 +1,6 @@
-"""Streaming PGN ingestion and versioned SQLite storage.
+# Streaming PGN ingestion and versioned SQLite storage.
 
-Sources: https://python-chess.readthedocs.io/en/latest/pgn.html#skimming
-https://python-zstandard.readthedocs.io/en/latest/decompressor.html
-"""
+
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -64,7 +62,7 @@ class ImportSummary:
         return text
 
 
-def classify_time_control(value):
+def classifyTimeControl(value):
     try:
         initial, increment = (int(part) for part in value.split("+"))
         if initial < 0 or increment < 0:
@@ -81,12 +79,9 @@ def classify_time_control(value):
     return None
 
 
-def normalize_headers(headers):
-    """Return a database row, or None for an excluded time control.
-
-    Missing ratings/deltas are invalid, never silently treated as zero.
-    """
-    tc = classify_time_control(headers["TimeControl"])
+def normalizeHeaders(headers):
+   
+    tc = classifyTimeControl(headers["TimeControl"])
     if tc is None:
         return None
     white, black = headers["White"].strip(), headers["Black"].strip()
@@ -105,8 +100,7 @@ def normalize_headers(headers):
 
 
 @contextmanager
-def pgn_text(path):
-    """Read plain PGN or Zstandard PGN without loading the archive into memory."""
+def pgnText(path):
     if path.suffix.lower() == ".zst":
         import zstandard
         with path.open("rb") as source:
@@ -119,11 +113,6 @@ def pgn_text(path):
 
 
 class VerifiedZstdReader(io.RawIOBase):
-    """Incremental decompression that also rejects truncated Zstandard frames.
-
-    Concatenated frames are supported. Checking decompressor.eof avoids silently
-    accepting a truncated archive, which a simple stream_reader can do.
-    """
     def __init__(self, source):
         super().__init__()
         import zstandard
@@ -159,8 +148,7 @@ class VerifiedZstdReader(io.RawIOBase):
         return size
 
 
-def input_files(raw_path):
-    """Resolve one file, a folder, or an ordered collection; import each path once."""
+def inputFiles(raw_path):
     entries = [raw_path] if isinstance(raw_path, (str, os.PathLike)) else list(raw_path)
     sources = []
     for entry in entries:
@@ -182,8 +170,7 @@ def input_files(raw_path):
     return sources
 
 
-def error_message(exc):
-    """Shared user-facing errors for command-line and desktop entry points."""
+def errorMessage(exc):
     if isinstance(exc, PermissionError):
         return f"Access denied: {exc.filename or 'selected file'}. Choose a readable input and a writable output folder; close applications using the output."
     if isinstance(exc, ModuleNotFoundError):
@@ -196,14 +183,9 @@ def error_message(exc):
 
 
 def preprocess(raw_path, output_path, progress=None, cancel=None):
-    """Atomically create a database; a failed import never replaces the destination.
-
-    The caller owns overwrite confirmation in interactive mode. In CLI mode,
-    --outfile explicitly selects the destination to replace after success.
-    """
     import chess.pgn
     import zstandard
-    sources = input_files(raw_path)
+    sources = inputFiles(raw_path)
     destination = Path(output_path).expanduser().resolve()
     if any(source == destination or (destination.exists() and source.samefile(destination)) for source in sources):
         raise AppError("Input and output must be different files.")
@@ -224,7 +206,7 @@ def preprocess(raw_path, output_path, progress=None, cancel=None):
             if progress:
                 progress(f"Reading {source.name}...")
             try:
-                with pgn_text(source) as text:
+                with pgnText(source) as text:
                     while True:
                         if cancel and cancel.is_set():
                             raise Cancelled("Import cancelled. The destination was not changed.")
@@ -234,7 +216,7 @@ def preprocess(raw_path, output_path, progress=None, cancel=None):
                         summary.read += 1
                         file_records += 1
                         try:
-                            row = normalize_headers(headers)
+                            row = normalizeHeaders(headers)
                             if row is None:
                                 summary.excluded += 1
                             else:
@@ -251,7 +233,7 @@ def preprocess(raw_path, output_path, progress=None, cancel=None):
             except (OSError, UnicodeError, AppError) as exc:
                 if isinstance(exc, Cancelled):
                     raise
-                raise AppError(f"Cannot import {source.name}: {error_message(exc)}") from exc
+                raise AppError(f"Cannot import {source.name}: {errorMessage(exc)}") from exc
             except zstandard.ZstdError as exc:
                 raise AppError(f"Corrupt Zstandard archive: {source.name}. Download the file again.") from exc
             if file_records == 0:
@@ -289,7 +271,7 @@ def preprocess(raw_path, output_path, progress=None, cancel=None):
 
 
 @contextmanager
-def open_database(filename):
+def openDatabase(filename):
     path = Path(filename).resolve()
     if not path.is_file():
         raise AppError(f"Data file does not exist: {path}")

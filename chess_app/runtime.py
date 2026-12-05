@@ -1,10 +1,10 @@
-"""Portable Tk paths for Windows Python distributions and frozen builds."""
+# Portable Tk paths for Windows Python distributions and frozen builds. 
 import os
 from pathlib import Path
 import sys
 
 
-def configure_tk():
+def configureTK():
     if os.name != "nt":
         return
     # Tcl can mishandle absolute Windows paths in redirected user directories.
